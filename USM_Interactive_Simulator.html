@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>USM Interactive Simulator</title>
+<style>
+body{margin:0;background:#101d2b;color:#eef5fb;font:16px Arial,sans-serif;padding:22px}
+main{max-width:1000px;margin:auto}.card{background:#1b2b3b;border:1px solid #405469;border-radius:14px;padding:16px;margin:14px 0}
+canvas{width:100%;height:auto;border-radius:10px;background:#101d2b}label{display:block;margin:12px 0 4px}
+input{width:100%;accent-color:#e7a45e}button{padding:10px 16px;border:0;border-radius:8px;margin:8px 6px 0 0;cursor:pointer;font-weight:bold}
+.metric{display:inline-block;background:#263a4e;padding:12px;border-radius:9px;margin:5px;min-width:125px}
+small{color:#b7c8d7}.val{float:right;font-weight:bold}
+</style></head><body><main>
+<h1>Ultrasonic Machining (USM) Simulator</h1><small>Simulator edukasi interaktif — model ilustratif, bukan prediksi mesin industri.</small>
+<div class="card"><h2>Animasi proses</h2><canvas id="c" width="900" height="500"></canvas>
+<button id="toggle">Pause</button><button id="reset">Reset</button><button id="speed">Kecepatan: 1×</button></div>
+<div class="card"><h2>Ubah parameter</h2>
+<div><label>Frekuensi <span class="val" id="fv">25 kHz</span></label><input id="f" type="range" min="15" max="40" value="25"></div>
+<div><label>Amplitudo <span class="val" id="av">30 µm</span></label><input id="a" type="range" min="5" max="60" value="30"></div>
+<div><label>Beban tekan <span class="val" id="pv">20 N</span></label><input id="p" type="range" min="5" max="50" value="20"></div>
+<div><label>Ukuran abrasif <span class="val" id="gv">20 µm</span></label><input id="g" type="range" min="5" max="50" value="20"></div>
+<div><label>Konsentrasi slurry <span class="val" id="sv">30%</span></label><input id="s" type="range" min="10" max="50" value="30"></div></div>
+<div class="card"><h2>Hasil model ilustratif</h2>
+<div class="metric">Waktu<br><b id="time">0.0 s</b></div><div class="metric">Kedalaman relatif<br><b id="depth">0.000 mm</b></div><div class="metric">Indeks MRR<br><b id="mrr">100</b></div>
+<p><small>Indeks MRR tidak bersatuan. Nilai hanya menunjukkan tren relatif berdasarkan parameter yang dipilih, bukan hasil pengukuran nyata.</small></p>
+</div></main>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d'),$=id=>document.getElementById(id);
+let run=true,t=0,last=0,phase=0,depth=0,speed=1,particles=[];
+function params(){return {f:+$('f').value,a:+$('a').value,p:+$('p').value,g:+$('g').value,s:+$('s').value}}
+function factor(){let q=params();return Math.max(.15,Math.min(3,(q.f/25)**.65*(q.a/30)**.8*(q.p/20)**.45*(q.g/20)**.3*(q.s/30)**.5))}
+function draw(){let q=params(),v=Math.sin(phase)*q.a/60*17,cx=450,top=105+v,hole=Math.min(90,depth*55);
+x.clearRect(0,0,900,500);x.fillStyle='#23394d';for(let a=0;a<900;a+=40){x.fillRect(a,0,1,500)}for(let b=0;b<500;b+=40){x.fillRect(0,b,900,1)}
+x.fillStyle='rgba(38,145,200,.35)';x.fillRect(0,260,900,90);
+x.fillStyle='#aebbc8';x.fillRect(0,350,900,150);x.fillStyle='#26384a';x.fillRect(cx-55,350,110,hole);
+x.fillStyle='#dc873e';x.fillRect(cx-75,top,150,85);x.fillStyle='#f3b66b';x.fillRect(cx-48,top+85,96,30);
+x.strokeStyle='#fff0ce';x.lineWidth=3;x.strokeRect(cx-75,top,150,85);
+x.fillStyle='#f5bb60';x.fillRect(570,top+15,4,80);
+x.beginPath();x.moveTo(562,top+22);x.lineTo(572,top+8);x.lineTo(580,top+22);x.fill();
+particles.forEach(z=>{x.fillStyle='#f7d45e';x.beginPath();x.arc(z.x,z.y,z.r,0,7);x.fill()});
+x.fillStyle='#fff';x.font='bold 23px Arial';x.fillText('ULTRASONIC MACHINING (USM)',25,35);
+x.font='16px Arial';x.fillText('TOOL / HORN',365,top-12);x.fillText('ABRASIVE SLURRY',25,290);x.fillText('WORKPIECE',25,385);x.fillText('Vibration',595,top+42);x.fillText('Conceptual view • Not to scale',25,475)}
+function update(){let q=params();$('fv').textContent=q.f+' kHz';$('av').textContent=q.a+' µm';$('pv').textContent=q.p+' N';$('gv').textContent=q.g+' µm';$('sv').textContent=q.s+'%';$('mrr').textContent=Math.round(factor()*100)}
+['f','a','p','g','s'].forEach(id=>$(id).oninput=update);
+function frame(now){if(!last)last=now;let dt=Math.min((now-last)/1000,.05);last=now;if(run){let q=params();t+=dt*speed;phase+=dt*speed*2*Math.PI*q.f/25;depth+=dt*speed*.0022*factor();if(Math.random()<q.s/100*speed*2)particles.push({x:320+Math.random()*260,y:265+Math.random()*70,r:2+q.g/25,vy:35+Math.random()*70});particles.forEach(z=>z.y+=z.vy*dt*speed);particles=particles.filter(z=>z.y<350);$('time').textContent=t.toFixed(1)+' s';$('depth').textContent=depth.toFixed(3)+' mm'}draw();requestAnimationFrame(frame)}
+$('toggle').onclick=()=>{run=!run;$('toggle').textContent=run?'Pause':'Play';last=0};
+$('reset').onclick=()=>{t=0;depth=0;phase=0;particles=[];$('time').textContent='0.0 s';$('depth').textContent='0.000 mm'};
+$('speed').onclick=()=>{speed=speed===1?2:speed===2?.5:1;$('speed').textContent='Kecepatan: '+speed+'×'};
+update();requestAnimationFrame(frame);
+</script></body></html>
